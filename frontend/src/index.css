@@ -1,0 +1,194 @@
+:root {
+  /* Paleta Oficial Boutique Travel & Editorial */
+  --forest: #263B32;
+  --forest-deep: #1B2B24;
+  --forest-tint: rgba(38, 59, 50, 0.07);
+
+  --sand: #D5A66B;
+  --sand-soft: rgba(213, 166, 107, 0.18);
+  --sand-strong: #B8874B;
+
+  --ivory: #F3EFE6;
+  --ivory-sheet: #FAF8F3;
+  --ivory-stone: #E8E1D3;
+
+  --terracotta: #A85E43;
+  --terracotta-deep: #8E4B33;
+  --terracotta-soft: rgba(168, 94, 67, 0.11);
+
+  --charcoal: #343A39;
+  --charcoal-muted: #5F6765;
+  --charcoal-subtle: #7B8380;
+
+  /* Reglas finas editoriales en lugar de bordes pesados */
+  --rule-light: rgba(38, 59, 50, 0.13);
+  --rule-medium: rgba(38, 59, 50, 0.24);
+  --rule-sand: rgba(213, 166, 107, 0.45);
+
+  /* Familias Tipográficas */
+  --font-editorial: 'Playfair Display', Georgia, 'Times New Roman', serif;
+  --font-ui: 'DM Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-tech: 'IBM Plex Mono', Consolas, monospace;
+
+  /* Radios contenidos (nada de burbujas exageradas) */
+  --radius-xs: 3px;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+
+  /* Transiciones suaves */
+  --ease-editorial: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  padding: 0;
+  background-color: var(--ivory);
+  color: var(--charcoal);
+  font-family: var(--font-ui);
+  font-size: 15.5px;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+#root {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  margin: 0;
+  color: var(--forest);
+  font-weight: 500;
+}
+
+p {
+  margin: 0;
+}
+
+img {
+  display: block;
+  max-width: 100%;
+}
+
+code,
+pre,
+time {
+  font-family: var(--font-tech);
+}
+
+button,
+input,
+select,
+textarea {
+  font-family: var(--font-ui);
+  font-size: inherit;
+  color: inherit;
+}
+
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+[role='button']:focus-visible {
+  outline: 2px solid var(--forest);
+  outline-offset: 2px;
+}
+
+/* Utilidades tipográficas base */
+.editorial-kicker {
+  display: inline-block;
+  font-family: var(--font-tech);
+  font-size: 0.71rem;
+  font-weight: 500;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+  color: var(--terracotta);
+  margin-bottom: 0.35rem;
+}
+
+.editorial-h2 {
+  font-family: var(--font-editorial);
+  font-size: clamp(1.45rem, 2.1vw, 1.85rem);
+  line-height: 1.2;
+  letter-spacing: -0.015em;
+  color: var(--forest);
+}
+
+.editorial-h3 {
+  font-family: var(--font-editorial);
+  font-size: 1.25rem;
+  line-height: 1.28;
+  color: var(--forest);
+}
+
+.editorial-body-sm {
+  font-size: 0.9rem;
+  color: var(--charcoal-muted);
+  line-height: 1.55;
+}
+
+.mono-inline {
+  font-family: var(--font-tech);
+  font-size: 0.82em;
+  padding: 0.1rem 0.38rem;
+  background: var(--ivory-stone);
+  color: var(--forest);
+  border-radius: var(--radius-xs);
+}
+
+.mono-tag {
+  font-family: var(--font-tech);
+  font-size: 0.7rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--charcoal-muted);
+}
+
+.mono-badge {
+  font-family: var(--font-tech);
+  font-size: 0.7rem;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  padding: 0.22rem 0.55rem;
+  border: 1px solid var(--rule-medium);
+  border-radius: var(--radius-xs);
+  color: var(--forest);
+  background: var(--ivory);
+  white-space: nowrap;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.spin-icon {
+  animation: spin 1s linear infinite;
+}
+
+@keyframes fadeSlideUp {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}

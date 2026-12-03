@@ -1,0 +1,20 @@
+# Variables de entorno
+.env
+
+# Bases de datos
+*.db
+*.sqlite3
+
+# Dependencias y compilados de Frontend
+node_modules/
+frontend/dist/
+
+# Entornos virtuales y caché de Python
+backend/venv/
+venv/
+__pycache__/
+*.pyc
+
+# Archivos subidos
+uploads/*
+!uploads/.gitkeep
