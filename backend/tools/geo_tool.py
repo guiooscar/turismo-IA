@@ -18,7 +18,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[2]
 load_dotenv(PROJECT_ROOT / ".env")
 
 NOMINATIM_SEARCH_URL = "https://nominatim.openstreetmap.org/search"
-ORS_DIRECTIONS_URL_TEMPLATE = "https://api.openrouteservice.org/v2/directions/{profile}"
+ORS_DIRECTIONS_URL_TEMPLATE = "https://api.heigit.org/openrouteservice/v2/directions/{profile}"
 
 DEFAULT_NOMINATIM_UA = "turismo-ia-uniminuto/1.0"
 ORS_PLACEHOLDER_KEYS = {"", "tu_api_key_de_openrouteservice_aqui"}
