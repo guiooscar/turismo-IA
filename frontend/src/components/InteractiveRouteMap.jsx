@@ -19,27 +19,28 @@ function InteractiveRouteMap({
   useEffect(() => {
     if (!containerRef.current || mapRef.current) return
 
-    const initialCenter = originPoint
+    const firstValidStop = stops.find(
+      (s) => typeof s.lat === 'number' && typeof s.lng === 'number'
+    )
+    const initialCenter = originPoint?.lat
       ? [originPoint.lat, originPoint.lng]
+      : firstValidStop
+      ? [firstValidStop.lat, firstValidStop.lng]
       : [4.605, -74.069]
 
     const map = L.map(containerRef.current, {
       center: initialCenter,
-      zoom: 14,
+      zoom: 12,
       zoomControl: false,
       scrollWheelZoom: false,
     })
 
     L.control.zoom({ position: 'bottomright' }).addTo(map)
 
-    L.tileLayer(
-      'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',
-      {
-        attribution: '&copy; OpenStreetMap &copy; CARTO',
-        subdomains: 'abcd',
-        maxZoom: 19,
-      }
-    ).addTo(map)
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '&copy; OpenStreetMap contributors',
+      maxZoom: 19,
+    }).addTo(map)
 
     layerGroupRef.current = L.layerGroup().addTo(map)
     mapRef.current = map
@@ -130,6 +131,8 @@ function InteractiveRouteMap({
 
       const bounds = L.latLngBounds(routeLatLngs)
       map.fitBounds(bounds, { padding: [40, 40], maxZoom: 15 })
+    } else if (routeLatLngs.length === 1) {
+      map.setView(routeLatLngs[0], 13)
     }
   }, [originPoint, stops, selectedStopOrder, onSelectStop])
 

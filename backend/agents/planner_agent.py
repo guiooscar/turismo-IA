@@ -254,6 +254,7 @@ def _run_tool_loop(
 
     tool_traces: list[dict] = []
     sources_collected: list[str] = []
+    geo_points: list[dict] = []
 
     response = None
     for _ in range(MAX_TOOL_ITERATIONS):
@@ -280,6 +281,22 @@ def _run_tool_loop(
             for src in used_sources:
                 if src not in sources_collected:
                     sources_collected.append(src)
+            if fc.name == "get_place_and_route" and isinstance(result_data, dict):
+                for key in ("origin_info", "destination_info"):
+                    info = result_data.get(key)
+                    if (
+                        isinstance(info, dict)
+                        and info.get("status") == "ok"
+                        and isinstance(info.get("lat"), (int, float))
+                        and isinstance(info.get("lon"), (int, float))
+                    ):
+                        geo_points.append(
+                            {
+                                "place": str(info.get("place") or info.get("display_name") or "").lower(),
+                                "lat": float(info["lat"]),
+                                "lon": float(info["lon"]),
+                            }
+                        )
             fn_response_parts.append(
                 types.Part.from_function_response(name=fc.name, response=result_data)
             )
@@ -298,7 +315,7 @@ def _run_tool_loop(
         )
 
     final_text = (getattr(response, "text", None) or "").strip()
-    return final_text, tool_traces, sources_collected
+    return final_text, tool_traces, sources_collected, geo_points
 
 
 def _parse_json(raw_text: str) -> dict:
@@ -320,7 +337,28 @@ def _parse_json(raw_text: str) -> dict:
     return data
 
 
-def _normalize_itinerary(data: dict, fallback_sources: list[str]) -> dict:
+def _match_geo_point(place_name: str, geo_points: list[dict]) -> tuple[float, float] | None:
+    if not place_name or not geo_points:
+        return None
+    target_tokens = {w for w in place_name.lower().replace("(", " ").replace(")", " ").split() if len(w) >= 4}
+    best_point = None
+    best_score = 0
+    for pt in geo_points:
+        pt_tokens = {w for w in pt["place"].replace(",", " ").split() if len(w) >= 4}
+        overlap = len(target_tokens & pt_tokens)
+        if overlap > best_score:
+            best_score = overlap
+            best_point = pt
+    if best_point and best_score >= 1:
+        return best_point["lat"], best_point["lon"]
+    return None
+
+
+def _normalize_itinerary(
+    data: dict,
+    fallback_sources: list[str],
+    geo_points: list[dict] | None = None,
+) -> dict:
     title = str(data.get("title") or "").strip() or "Itinerario turístico recomendado"
     summary = str(data.get("summary") or "").strip() or "Propuesta generada con fuentes verificadas."
     estimated_budget = str(data.get("estimated_budget") or "").strip() or "Por definir según consumo"
@@ -333,15 +371,18 @@ def _normalize_itinerary(data: dict, fallback_sources: list[str]) -> dict:
     for idx, item in enumerate(raw_stops, start=1):
         if not isinstance(item, dict):
             continue
-        stops.append(
-            {
-                "order": int(item.get("order") or idx),
-                "place": str(item.get("place") or f"Parada {idx}").strip(),
-                "activity": str(item.get("activity") or "").strip(),
-                "duration": str(item.get("duration") or "Por definir").strip(),
-                "distance_note": str(item.get("distance_note") or "No verificado").strip(),
-            }
-        )
+        place_name = str(item.get("place") or f"Parada {idx}").strip()
+        stop_entry = {
+            "order": int(item.get("order") or idx),
+            "place": place_name,
+            "activity": str(item.get("activity") or "").strip(),
+            "duration": str(item.get("duration") or "Por definir").strip(),
+            "distance_note": str(item.get("distance_note") or "No verificado").strip(),
+        }
+        matched = _match_geo_point(place_name, geo_points or [])
+        if matched:
+            stop_entry["lat"], stop_entry["lng"] = matched
+        stops.append(stop_entry)
 
     sources_used = data.get("sources_used")
     if not isinstance(sources_used, list):
@@ -377,7 +418,7 @@ def run_planner_agent(extracted_data: dict, user_description: str) -> dict:
         "el JSON final del itinerario."
     )
 
-    raw_text, tool_traces, sources_collected = _run_tool_loop(
+    raw_text, tool_traces, sources_collected, geo_points = _run_tool_loop(
         client=client,
         initial_prompt=prompt,
         system_instruction=PLANNER_SYSTEM_PROMPT,
@@ -385,7 +426,7 @@ def run_planner_agent(extracted_data: dict, user_description: str) -> dict:
     )
 
     parsed = _parse_json(raw_text)
-    itinerary = _normalize_itinerary(parsed, sources_collected)
+    itinerary = _normalize_itinerary(parsed, sources_collected, geo_points)
     itinerary["tool_traces"] = tool_traces
     return itinerary
 
@@ -420,7 +461,7 @@ def run_contextual_chat(case_data: dict, history: list[dict], user_message: str)
         + f"\n\nNUEVA PREGUNTA DEL VIAJERO:\n{user_message}"
     )
 
-    reply_text, tool_traces, sources_collected = _run_tool_loop(
+    reply_text, tool_traces, sources_collected, _ = _run_tool_loop(
         client=client,
         initial_prompt=prompt,
         system_instruction=CHAT_SYSTEM_PROMPT,
