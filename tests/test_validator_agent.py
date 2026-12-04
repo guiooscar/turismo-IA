@@ -10,7 +10,7 @@ from types import SimpleNamespace
 import pytest
 from PIL import Image
 
-from agents import validator_agent
+from agents import planner_agent, validator_agent
 from app import create_app
 
 ALLOWED_STATUSES = {"valido", "insuficiente", "contradictorio", "ajeno"}
@@ -65,6 +65,20 @@ def client_factory(monkeypatch, tmp_path):
     def _factory(payload):
         fake = FakeClient(payload)
         monkeypatch.setattr(validator_agent, "_build_client", lambda: fake)
+        monkeypatch.setattr(
+            planner_agent,
+            "_build_client",
+            lambda: FakeClient(
+                {
+                    "title": "Itinerario de prueba",
+                    "summary": "Resumen",
+                    "estimated_budget": "$100.000 COP",
+                    "stops": [],
+                    "sources_used": [],
+                    "warnings": [],
+                }
+            ),
+        )
         app = create_app({"TESTING": True, "UPLOAD_FOLDER": str(tmp_path)})
         return app.test_client(), fake
 
@@ -95,7 +109,7 @@ def assert_contract(body, expected_status):
     assert isinstance(analysis["extracted_data"]["interests"], list)
 
     trace = body["trace"]
-    assert isinstance(trace, list) and len(trace) == 1
+    assert isinstance(trace, list) and len(trace) >= 1
     assert trace[0]["agent"] == "Agente Validador Multimodal"
     assert trace[0]["tool"] == "Gemini 2.5 Flash (Visión + JSON)"
     assert trace[0]["status"] == "ok"

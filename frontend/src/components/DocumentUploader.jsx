@@ -7,6 +7,7 @@ function DocumentUploader({
   documents,
   onUploadFile,
   onRemoveDocument,
+  loadError = '',
   variant = 'simple',
 }) {
   const docInputRef = useRef(null)
@@ -28,12 +29,18 @@ function DocumentUploader({
         const ext = file.name.split('.').pop()?.toLowerCase() || ''
         if (!ALLOWED_EXTENSIONS.includes(ext)) {
           setUploadFeedback(
-            `El archivo "${file.name}" no es compatible. Usa archivos .pdf, .txt o .csv.`
+            `El archivo "${file.name}" no es compatible. Usa únicamente archivos .pdf, .txt o .csv.`
           )
           continue
         }
         setUploadingName(file.name)
-        await onUploadFile(file)
+        try {
+          await onUploadFile(file)
+        } catch (err) {
+          setUploadFeedback(
+            err?.message || `No se pudo subir ni indexar "${file.name}".`
+          )
+        }
       }
     } finally {
       setUploading(false)
@@ -88,9 +95,9 @@ function DocumentUploader({
         </label>
       </div>
 
-      {uploadFeedback && (
+      {(uploadFeedback || loadError) && (
         <p className="alert-inline-error" role="alert">
-          {uploadFeedback}
+          {uploadFeedback || loadError}
         </p>
       )}
 
@@ -109,8 +116,13 @@ function DocumentUploader({
                     {doc.name}
                   </span>
                   <span className="docs-meta">
-                    {doc.sizeLabel ? `${doc.sizeLabel} · ` : ''}
-                    {doc.status}
+                    {typeof doc.chunkCount === 'number'
+                      ? `${doc.chunkCount} fragmentos indexados · ${
+                          doc.origin === 'precargado'
+                            ? 'Precargado (data/)'
+                            : 'Subido por usuario'
+                        }`
+                      : doc.status}
                   </span>
                 </div>
               </div>

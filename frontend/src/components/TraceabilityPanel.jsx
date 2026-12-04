@@ -48,6 +48,7 @@ function TraceabilityPanel({
   documents = [],
   onUploadFile,
   onRemoveDocument,
+  documentsError = '',
   backendStatus = 'loading',
   backendService = '',
   onRefreshHealth,
@@ -207,6 +208,7 @@ function TraceabilityPanel({
             documents={documents}
             onUploadFile={onUploadFile}
             onRemoveDocument={onRemoveDocument}
+            loadError={documentsError}
             variant="technical"
           />
         </section>

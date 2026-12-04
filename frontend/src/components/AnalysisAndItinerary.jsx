@@ -206,14 +206,14 @@ function AnalysisAndItinerary({
               ))}
           </dl>
 
-          {activeCase.validationStatus === 'valido' && !itinerary && (
-            <div className="next-stage-note">
-              <Check size={18} strokeWidth={2.4} />
-              <p>
-                Tu solicitud está lista para planificar. La generación del
-                itinerario con mapa, horarios y presupuesto se conectará en la
-                siguiente etapa (Agente Planificador).
-              </p>
+          {itinerary?.warnings?.length > 0 && (
+            <div className="alert-inline-error" role="status" style={{ marginTop: '1rem' }}>
+              <strong>Avisos de verificación:</strong>
+              <ul style={{ margin: '0.35rem 0 0', paddingLeft: '1.2rem' }}>
+                {itinerary.warnings.map((w, i) => (
+                  <li key={i}>{w}</li>
+                ))}
+              </ul>
             </div>
           )}
         </section>

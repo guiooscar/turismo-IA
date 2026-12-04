@@ -11,9 +11,10 @@ import {
   analyzeCase,
   checkBackendHealth,
   confirmSaveItinerary,
+  getCaseById,
   getCases,
+  getDocuments,
   getEditorialInspirations,
-  getInitialDocuments,
   sendChatMessage,
   uploadDocument,
 } from './services/api'
@@ -45,7 +46,8 @@ function App() {
   const [cases, setCases] = useState([])
   const [activeCaseId, setActiveCaseId] = useState('')
   const [formValues, setFormValues] = useState(EMPTY_FORM)
-  const [documents, setDocuments] = useState(() => getInitialDocuments())
+  const [documents, setDocuments] = useState([])
+  const [documentsError, setDocumentsError] = useState('')
   const [inspirations] = useState(() => getEditorialInspirations())
   const [variantCounter, setVariantCounter] = useState(0)
 
@@ -72,14 +74,17 @@ function App() {
   }, [])
 
   const loadDemoWorkspace = useCallback(async () => {
-    const initialCases = await getCases()
+    const [initialCases, initialDocs] = await Promise.all([
+      getCases(),
+      getDocuments().catch(() => []),
+    ])
     setCases(initialCases)
     if (initialCases.length > 0) {
       const first = initialCases[0]
       setActiveCaseId(first.id)
       setFormValues({ ...EMPTY_FORM, ...first.formSnapshot })
     }
-    setDocuments(getInitialDocuments())
+    setDocuments(initialDocs)
     setVariantCounter(0)
   }, [])
 
@@ -110,6 +115,19 @@ function App() {
       }
     })
 
+    getDocuments()
+      .then((docs) => {
+        if (!active) return
+        setDocuments(docs)
+        setDocumentsError('')
+      })
+      .catch(() => {
+        if (!active) return
+        setDocumentsError(
+          'No se pudo cargar la lista real de documentos desde Flask (puerto 5000).'
+        )
+      })
+
     return () => {
       active = false
     }
@@ -122,11 +140,21 @@ function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
-  const handleSelectCase = (caseId) => {
+  const handleSelectCase = async (caseId) => {
     setActiveCaseId(caseId)
     const found = cases.find((c) => c.id === caseId)
     if (found?.formSnapshot) {
       setFormValues({ ...EMPTY_FORM, ...found.formSnapshot })
+    }
+    if (found && !found.isDemo) {
+      try {
+        const detailed = await getCaseById(caseId)
+        setCases((prev) =>
+          prev.map((item) => (item.id === caseId ? detailed : item))
+        )
+      } catch {
+        // Conserva el resumen ya cargado si falla la actualización puntual
+      }
     }
   }
 
@@ -185,7 +213,11 @@ function App() {
 
   const handleUploadDocument = async (file) => {
     const uploaded = await uploadDocument(file)
-    setDocuments((prev) => [uploaded, ...prev])
+    setDocumentsError('')
+    setDocuments((prev) => [
+      uploaded,
+      ...prev.filter((d) => d.name !== uploaded.name),
+    ])
   }
 
   const handleRemoveDocument = (docId) => {
@@ -196,7 +228,14 @@ function App() {
     if (!activeCase?.itinerary || activeCase.itinerary.confirmed) return
     setIsConfirming(true)
     try {
-      const result = await confirmSaveItinerary(activeCase.id)
+      const result = await confirmSaveItinerary(activeCase.id, {
+        itinerary_id: activeCase.itinerary.id,
+        title: activeCase.itinerary.title,
+        summary: activeCase.itinerary.editorialSubtitle,
+        stops: activeCase.itinerary.stops,
+        estimated_budget: activeCase.itinerary.estimatedBudget,
+        sources: activeCase.itinerary.citedSources,
+      })
       setCases((prev) =>
         prev.map((item) => {
           if (item.id !== activeCase.id) return item
@@ -242,19 +281,37 @@ function App() {
 
     setIsSendingChat(true)
     try {
-      const { assistantMessage, traceLog } = await sendChatMessage(
+      const result = await sendChatMessage(
         activeCase.id,
         text,
         activeCase
       )
+      const extraLogs = result.traceLogs || (result.traceLog ? [result.traceLog] : [])
       setCases((prev) =>
         prev.map((item) =>
           item.id === activeCase.id
             ? {
-              ...item,
-              chatHistory: [...item.chatHistory, assistantMessage],
-              traceabilityLogs: [...item.traceabilityLogs, traceLog],
-            }
+                ...item,
+                chatHistory: result.messages || [
+                  ...item.chatHistory,
+                  result.assistantMessage,
+                ],
+                traceabilityLogs: [...item.traceabilityLogs, ...extraLogs],
+              }
+            : item
+        )
+      )
+    } catch (error) {
+      const errMsg = {
+        id: `msg-err-${Date.now()}`,
+        role: 'assistant',
+        content: `No se pudo responder: ${error.message}`,
+        timestamp: nowShort,
+      }
+      setCases((prev) =>
+        prev.map((item) =>
+          item.id === activeCase.id
+            ? { ...item, chatHistory: [...item.chatHistory, errMsg] }
             : item
         )
       )
@@ -376,6 +433,7 @@ function App() {
                     documents={documents}
                     onUploadFile={handleUploadDocument}
                     onRemoveDocument={handleRemoveDocument}
+                    loadError={documentsError}
                     variant="simple"
                   />
                 }
@@ -461,6 +519,7 @@ function App() {
             documents={documents}
             onUploadFile={handleUploadDocument}
             onRemoveDocument={handleRemoveDocument}
+            documentsError={documentsError}
             backendStatus={backendStatus}
             backendService={backendService}
             onRefreshHealth={verifyFlaskConnection}
